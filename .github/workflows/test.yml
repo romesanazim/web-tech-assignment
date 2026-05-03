@@ -1,16 +1,11 @@
 name: Node.js Integration Tests
 
-on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+on: [push, pull_request]
 
 jobs:
   test:
     runs-on: ubuntu-latest
 
-    # This starts a real Postgres database inside GitHub Actions
     services:
       postgres:
         image: postgres:latest
@@ -20,7 +15,6 @@ jobs:
           POSTGRES_DB: ecommerce_test
         ports:
           - 5432:5432
-        # Wait for postgres to be ready before starting tests
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -34,19 +28,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22' # Updated to a newer version to clear warnings
 
       - name: Install dependencies
         run: npm install
 
+      # NEW STEP: Create the table so the test doesn't fail
+      - name: Setup Database Table
+        run: |
+          PGPASSWORD=romesa psql -h localhost -U postgres -d class -c "CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, username VARCHAR(50) NOT NULL, email VARCHAR(100) UNIQUE NOT NULL);"
+
       - name: Run tests
         run: npm test
         env:
-          # Tell the tests how to connect to the GitHub Postgres service
           DB_HOST: localhost
           DB_PORT: 5432
           DB_USERNAME: postgres
           DB_PASSWORD: romesa
           DB_NAME: ecommerce_test
-          JWT_SECRET: supersecretaccesskey
